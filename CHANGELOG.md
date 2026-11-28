@@ -5,6 +5,10 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-28
+
+[0.5.0]: https://github.com/sunsided/hardware-registers/releases/tag/v0.5.0
+
 Registers that are not small bit fields and transports other than I²C/SPI ([#7]).
 
 [#7]: https://github.com/sunsided/hardware-registers/issues/7
