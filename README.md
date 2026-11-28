@@ -46,7 +46,7 @@ We abide by the [Contributor Covenant][cc] and ask that you do as well.
 
 ## License
 
-Copyright © 2024 Markus Mayer
+Copyright © 2024–2026 Markus Mayer
 
 Triple licensed under your choice of either of:
 
