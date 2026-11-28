@@ -225,6 +225,7 @@ pub trait ToBits {
 /// Conversion from bits/bytes.
 ///
 /// `B` may be unsized, e.g. `[u8]` for variable-length registers decoded from a frame payload.
+/// Unsized `B` decodes through the `*_ref` method; the by-value one requires `B: Sized`.
 pub trait FromBits<B: ?Sized>: Sized {
     /// Constructs the value from an underlying bit/byte representation
     #[inline]
@@ -247,6 +248,7 @@ pub trait FromBits<B: ?Sized>: Sized {
 /// replace its [`FromBits`] implementation.
 ///
 /// `B` may be unsized, e.g. `[u8]` for variable-length registers decoded from a frame payload.
+/// Unsized `B` decodes through the `*_ref` method; the by-value one requires `B: Sized`.
 pub trait TryFromBits<B: ?Sized>: Sized {
     /// The error returned if the bits do not form a valid value.
     type Error;
