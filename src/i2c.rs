@@ -4,15 +4,17 @@ mod device_address;
 
 pub use crate::i2c::device_address::{DeviceAddress, DeviceAddress10, DeviceAddress7};
 pub use crate::register_address::{RegisterAddress, RegisterAddress16, RegisterAddress8};
-use crate::sizes::{RegisterBacking, RegisterSizeInformation, R1, R2};
-use crate::{HardwareRegister, ToBits, TryFromBits, WritableHardwareRegister};
+use crate::sizes::{RegisterSizeInformation, R1, R2};
+use crate::TryFromBits;
+pub use crate::{ReadableRegister, Register, WritableRegister};
 
-/// An I²C register: its addresses, size and backing type.
+/// An I²C register: a [`Register`] on a device with a default device address.
 ///
-/// Access is expressed by [`ReadableI2CRegister`] and [`WritableI2CRegister`], which are
-/// implemented automatically for registers implementing [`TryFromBits`] (or [`FromBits`](crate::FromBits))
-/// and [`WritableHardwareRegister`] + [`ToBits`], respectively.
-pub trait I2CRegister<D, R, Size>: HardwareRegister<Size>
+/// The register address and backing type live in [`Register`]. Access is expressed by
+/// [`ReadableI2CRegister`] and [`WritableI2CRegister`], which are implemented automatically
+/// for registers implementing [`TryFromBits`] (or [`FromBits`](crate::FromBits))
+/// and [`WritableHardwareRegister`](crate::WritableHardwareRegister) + [`ToBits`](crate::ToBits), respectively.
+pub trait I2CRegister<D, R, Size>: Register<R, Size>
 where
     D: DeviceAddress,
     R: RegisterAddress,
@@ -20,17 +22,11 @@ where
 {
     /// The factory-default device address.
     const DEFAULT_DEVICE_ADDRESS: D;
-
-    /// The register address
-    const REGISTER_ADDRESS: R;
-
-    /// The backing type for the register, e.g. `u8` for an 8-bit register, or `u16` for a 10-bit register.
-    type Backing: RegisterBacking<Size>;
 }
 
 /// A readable I²C register.
 pub trait ReadableI2CRegister<D, R, Size>:
-    I2CRegister<D, R, Size> + TryFromBits<<Self as I2CRegister<D, R, Size>>::Backing>
+    I2CRegister<D, R, Size> + ReadableRegister<R, Size>
 where
     D: DeviceAddress,
     R: RegisterAddress,
@@ -40,9 +36,7 @@ where
 
 /// A writable I²C register.
 pub trait WritableI2CRegister<D, R, Size>:
-    I2CRegister<D, R, Size>
-    + WritableHardwareRegister<Size>
-    + ToBits<Target = <Self as I2CRegister<D, R, Size>>::Backing>
+    I2CRegister<D, R, Size> + WritableRegister<R, Size>
 where
     D: DeviceAddress,
     R: RegisterAddress,
@@ -53,7 +47,7 @@ where
 /// Auto-implement [`ReadableI2CRegister`] for any decodable register.
 impl<I, D, R, Size> ReadableI2CRegister<D, R, Size> for I
 where
-    I: I2CRegister<D, R, Size> + TryFromBits<<I as I2CRegister<D, R, Size>>::Backing>,
+    I: I2CRegister<D, R, Size> + ReadableRegister<R, Size>,
     D: DeviceAddress,
     R: RegisterAddress,
     Size: RegisterSizeInformation,
@@ -63,9 +57,7 @@ where
 /// Auto-implement [`WritableI2CRegister`] for any fitting writable register.
 impl<I, D, R, Size> WritableI2CRegister<D, R, Size> for I
 where
-    I: I2CRegister<D, R, Size>
-        + WritableHardwareRegister<Size>
-        + ToBits<Target = <I as I2CRegister<D, R, Size>>::Backing>,
+    I: I2CRegister<D, R, Size> + WritableRegister<R, Size>,
     D: DeviceAddress,
     R: RegisterAddress,
     Size: RegisterSizeInformation,
@@ -73,7 +65,8 @@ where
 }
 
 /// Marker trait for 8-bit I²C registers.
-pub trait I2CRegister8<D>: I2CRegister<D, RegisterAddress8, R1, Backing = u8> + Copy
+pub trait I2CRegister8<D>:
+    I2CRegister<D, RegisterAddress8, R1> + Register<RegisterAddress8, R1, Backing = u8> + Copy
 where
     D: DeviceAddress,
 {
@@ -100,7 +93,8 @@ where
 }
 
 /// Marker trait for 16-bit I²C registers.
-pub trait I2CRegister16<D>: I2CRegister<D, RegisterAddress16, R2, Backing = u16> + Copy
+pub trait I2CRegister16<D>:
+    I2CRegister<D, RegisterAddress16, R2> + Register<RegisterAddress16, R2, Backing = u16> + Copy
 where
     D: DeviceAddress,
 {
@@ -128,7 +122,7 @@ where
 /// Auto-implement [`I2CRegister8`] for any fitting register.
 impl<I, D> I2CRegister8<D> for I
 where
-    I: I2CRegister<D, RegisterAddress8, R1, Backing = u8> + Copy,
+    I: I2CRegister<D, RegisterAddress8, R1> + Register<RegisterAddress8, R1, Backing = u8> + Copy,
     D: DeviceAddress,
 {
 }
@@ -152,7 +146,9 @@ where
 /// Auto-implement [`I2CRegister16`] for any fitting register.
 impl<I, D> I2CRegister16<D> for I
 where
-    I: I2CRegister<D, RegisterAddress16, R2, Backing = u16> + Copy,
+    I: I2CRegister<D, RegisterAddress16, R2>
+        + Register<RegisterAddress16, R2, Backing = u16>
+        + Copy,
     D: DeviceAddress,
 {
 }
@@ -176,7 +172,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::FromBits;
+    use crate::{FromBits, HardwareRegister, ToBits, WritableHardwareRegister};
 
     #[derive(Copy, Clone)]
     struct Reg8(u8);
@@ -198,10 +194,13 @@ mod tests {
         }
     }
 
-    impl I2CRegister<DeviceAddress7, RegisterAddress8, R1> for Reg8 {
-        const DEFAULT_DEVICE_ADDRESS: DeviceAddress7 = DeviceAddress7::new(0x42);
+    impl Register<RegisterAddress8, R1> for Reg8 {
         const REGISTER_ADDRESS: RegisterAddress8 = RegisterAddress8::new(0x10);
         type Backing = u8;
+    }
+
+    impl I2CRegister<DeviceAddress7, RegisterAddress8, R1> for Reg8 {
+        const DEFAULT_DEVICE_ADDRESS: DeviceAddress7 = DeviceAddress7::new(0x42);
     }
 
     /// Generic driver code must see `u8` through the marker trait alone.
@@ -231,10 +230,13 @@ mod tests {
         }
     }
 
-    impl I2CRegister<DeviceAddress7, RegisterAddress8, R1> for Command {
-        const DEFAULT_DEVICE_ADDRESS: DeviceAddress7 = DeviceAddress7::new(0x42);
+    impl Register<RegisterAddress8, R1> for Command {
         const REGISTER_ADDRESS: RegisterAddress8 = RegisterAddress8::new(0x7E);
         type Backing = u8;
+    }
+
+    impl I2CRegister<DeviceAddress7, RegisterAddress8, R1> for Command {
+        const DEFAULT_DEVICE_ADDRESS: DeviceAddress7 = DeviceAddress7::new(0x42);
     }
 
     fn write<T: WritableI2CRegister8<DeviceAddress7>>(reg: T) -> u8 {

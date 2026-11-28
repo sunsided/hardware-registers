@@ -141,3 +141,39 @@ mod implies_generic_spi {
         generic16::<R>();
     }
 }
+
+/// The bus-agnostic base must let generic code name the byte-array backing too.
+mod bus_agnostic {
+    use super::*;
+    use hardware_registers::register_address::RegisterAddress8;
+    use hardware_registers::sizes::Bytes;
+    use hardware_registers::{ReadableRegister, Register, WritableRegister};
+
+    pub fn read<R>(b: [u8; 12]) -> Result<R, <R as TryFromBits<[u8; 12]>>::Error>
+    where
+        R: ReadableRegister<RegisterAddress8, Bytes<12>>
+            + Register<RegisterAddress8, Bytes<12>, Backing = [u8; 12]>,
+    {
+        R::try_from_bits(b)
+    }
+
+    pub struct DriverError;
+
+    /// A where-clause projection does not normalize through `Backing = [u8; 12]`
+    /// (E0277 `R: FromBits<[u8; 12]>`); generic code adds the direct bound.
+    pub fn read_where<R>(b: [u8; 12]) -> Result<R, DriverError>
+    where
+        R: ReadableRegister<RegisterAddress8, Bytes<12>> + TryFromBits<[u8; 12]>,
+        DriverError: From<<R as TryFromBits<[u8; 12]>>::Error>,
+    {
+        Ok(R::try_from_bits(b)?)
+    }
+
+    pub fn write<R>(r: &R) -> [u8; 12]
+    where
+        R: WritableRegister<RegisterAddress8, Bytes<12>>
+            + Register<RegisterAddress8, Bytes<12>, Backing = [u8; 12]>,
+    {
+        r.to_bits()
+    }
+}

@@ -1,29 +1,26 @@
 //! Support for SPI registers.
 
 pub use crate::register_address::{RegisterAddress, RegisterAddress16, RegisterAddress8};
-use crate::sizes::{RegisterBacking, RegisterSizeInformation, R1, R2};
-use crate::{HardwareRegister, ToBits, TryFromBits, WritableHardwareRegister};
+use crate::sizes::{RegisterSizeInformation, R1, R2};
+use crate::TryFromBits;
+pub use crate::{ReadableRegister, Register, WritableRegister};
 
-/// An SPI register: its address, size and backing type.
+/// An SPI register: a [`Register`] opted into SPI access.
 ///
-/// Access is expressed by [`ReadableSPIRegister`] and [`WritableSPIRegister`], which are
-/// implemented automatically for registers implementing [`TryFromBits`] (or [`FromBits`](crate::FromBits))
-/// and [`WritableHardwareRegister`] + [`ToBits`], respectively.
-pub trait SPIRegister<R, Size>: HardwareRegister<Size>
+/// The register address and backing type live in [`Register`]. Access is expressed by
+/// [`ReadableSPIRegister`] and [`WritableSPIRegister`], which are implemented automatically
+/// for registers implementing [`TryFromBits`] (or [`FromBits`](crate::FromBits))
+/// and [`WritableHardwareRegister`](crate::WritableHardwareRegister) + [`ToBits`](crate::ToBits),
+/// respectively.
+pub trait SPIRegister<R, Size>: Register<R, Size>
 where
     R: RegisterAddress,
     Size: RegisterSizeInformation,
 {
-    /// The register address
-    const REGISTER_ADDRESS: R;
-
-    /// The backing type for the register, e.g. `u8` for an 8-bit register, or `u16` for a 10-bit register.
-    type Backing: RegisterBacking<Size>;
 }
 
 /// A readable SPI register.
-pub trait ReadableSPIRegister<R, Size>:
-    SPIRegister<R, Size> + TryFromBits<<Self as SPIRegister<R, Size>>::Backing>
+pub trait ReadableSPIRegister<R, Size>: SPIRegister<R, Size> + ReadableRegister<R, Size>
 where
     R: RegisterAddress,
     Size: RegisterSizeInformation,
@@ -31,10 +28,7 @@ where
 }
 
 /// A writable SPI register.
-pub trait WritableSPIRegister<R, Size>:
-    SPIRegister<R, Size>
-    + WritableHardwareRegister<Size>
-    + ToBits<Target = <Self as SPIRegister<R, Size>>::Backing>
+pub trait WritableSPIRegister<R, Size>: SPIRegister<R, Size> + WritableRegister<R, Size>
 where
     R: RegisterAddress,
     Size: RegisterSizeInformation,
@@ -44,7 +38,7 @@ where
 /// Auto-implement [`ReadableSPIRegister`] for any decodable register.
 impl<I, R, Size> ReadableSPIRegister<R, Size> for I
 where
-    I: SPIRegister<R, Size> + TryFromBits<<I as SPIRegister<R, Size>>::Backing>,
+    I: SPIRegister<R, Size> + ReadableRegister<R, Size>,
     R: RegisterAddress,
     Size: RegisterSizeInformation,
 {
@@ -53,16 +47,17 @@ where
 /// Auto-implement [`WritableSPIRegister`] for any fitting writable register.
 impl<I, R, Size> WritableSPIRegister<R, Size> for I
 where
-    I: SPIRegister<R, Size>
-        + WritableHardwareRegister<Size>
-        + ToBits<Target = <I as SPIRegister<R, Size>>::Backing>,
+    I: SPIRegister<R, Size> + WritableRegister<R, Size>,
     R: RegisterAddress,
     Size: RegisterSizeInformation,
 {
 }
 
 /// Marker trait for 8-bit SPI registers.
-pub trait SPIRegister8: SPIRegister<RegisterAddress8, R1, Backing = u8> + Copy {}
+pub trait SPIRegister8:
+    SPIRegister<RegisterAddress8, R1> + Register<RegisterAddress8, R1, Backing = u8> + Copy
+{
+}
 
 /// Marker trait for readable 8-bit SPI registers.
 ///
@@ -76,7 +71,10 @@ pub trait ReadableSPIRegister8: SPIRegister8 + TryFromBits<u8> {}
 pub trait WritableSPIRegister8: SPIRegister8 + WritableSPIRegister<RegisterAddress8, R1> {}
 
 /// Marker trait for 16-bit SPI registers.
-pub trait SPIRegister16: SPIRegister<RegisterAddress16, R2, Backing = u16> + Copy {}
+pub trait SPIRegister16:
+    SPIRegister<RegisterAddress16, R2> + Register<RegisterAddress16, R2, Backing = u16> + Copy
+{
+}
 
 /// Marker trait for readable 16-bit SPI registers.
 ///
@@ -92,7 +90,10 @@ pub trait WritableSPIRegister16:
 }
 
 /// Auto-implement [`SPIRegister8`] for any fitting register.
-impl<I> SPIRegister8 for I where I: SPIRegister<RegisterAddress8, R1, Backing = u8> + Copy {}
+impl<I> SPIRegister8 for I where
+    I: SPIRegister<RegisterAddress8, R1> + Register<RegisterAddress8, R1, Backing = u8> + Copy
+{
+}
 
 /// Auto-implement [`ReadableSPIRegister8`] for any fitting register.
 impl<I> ReadableSPIRegister8 for I where I: SPIRegister8 + TryFromBits<u8> {}
@@ -101,7 +102,10 @@ impl<I> ReadableSPIRegister8 for I where I: SPIRegister8 + TryFromBits<u8> {}
 impl<I> WritableSPIRegister8 for I where I: SPIRegister8 + WritableSPIRegister<RegisterAddress8, R1> {}
 
 /// Auto-implement [`SPIRegister16`] for any fitting register.
-impl<I> SPIRegister16 for I where I: SPIRegister<RegisterAddress16, R2, Backing = u16> + Copy {}
+impl<I> SPIRegister16 for I where
+    I: SPIRegister<RegisterAddress16, R2> + Register<RegisterAddress16, R2, Backing = u16> + Copy
+{
+}
 
 /// Auto-implement [`ReadableSPIRegister16`] for any fitting register.
 impl<I> ReadableSPIRegister16 for I where I: SPIRegister16 + TryFromBits<u16> {}

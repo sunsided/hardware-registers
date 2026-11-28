@@ -19,7 +19,8 @@
 // Enables the `doc_cfg` feature when the `docsrs` configuration attribute is defined.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-use crate::sizes::RegisterSizeInformation;
+use crate::register_address::RegisterAddress;
+use crate::sizes::{RegisterBacking, RegisterSizeInformation};
 
 /// Implements an address newtype whose value is masked to `$bits` bits.
 ///
@@ -104,7 +105,96 @@ where
     ///
     /// Irrelevant for single-byte registers. Defaults to [`ByteOrder::BigEndian`],
     /// the common order for I²C and SPI devices.
+    ///
+    /// A byte-array backing (`[u8; N]`) holds the bytes in wire order; then this constant
+    /// tells the [`FromBits`]/[`ToBits`] implementation how to read its fields, e.g.
+    /// `f32::from_le_bytes` for [`ByteOrder::LittleEndian`].
     const BYTE_ORDER: ByteOrder = ByteOrder::BigEndian;
+}
+
+/// A bus-agnostic addressed register: its address, size and backing type.
+///
+/// The bus traits (`i2c::I2CRegister`, `spi::SPIRegister`)
+/// build on it. Registers on other transports, e.g. a framed serial protocol addressed by a
+/// register id, implement it directly.
+///
+/// Access is expressed by [`ReadableRegister`] and [`WritableRegister`], which are
+/// implemented automatically for registers implementing [`TryFromBits`] (or [`FromBits`])
+/// and [`WritableHardwareRegister`] + [`ToBits`], respectively.
+pub trait Register<R, Size>: HardwareRegister<Size>
+where
+    R: RegisterAddress,
+    Size: RegisterSizeInformation,
+{
+    /// The register address
+    const REGISTER_ADDRESS: R;
+
+    /// The backing type for the register, e.g. `u8` for an 8-bit register, `u16` for a 10-bit
+    /// register, or `[u8; N]` for a byte block such as an `f32` or several values.
+    type Backing: RegisterBacking<Size>;
+}
+
+/// A readable register.
+///
+/// Generic code that names the decode error in a where-clause must add the backing
+/// directly, e.g. `R: ReadableRegister<RegisterAddress8, Bytes<12>> + TryFromBits<[u8; 12]>`:
+/// the solver does not normalize `TryFromBits<Self::Backing>` there, and fails with
+/// E0277 (`R: FromBits<[u8; 12]>`). The sized I²C/SPI markers carry that bound already.
+///
+/// ```
+/// use hardware_registers::register_address::RegisterAddress8;
+/// use hardware_registers::sizes::Bytes;
+/// use hardware_registers::{ReadableRegister, TryFromBits};
+///
+/// /// A driver error that wraps the register's decode error.
+/// struct DriverError;
+///
+/// fn read<R>(payload: [u8; 12]) -> Result<R, DriverError>
+/// where
+///     // Without `+ TryFromBits<[u8; 12]>` the `From` bound below fails with E0277.
+///     R: ReadableRegister<RegisterAddress8, Bytes<12>> + TryFromBits<[u8; 12]>,
+///     DriverError: From<<R as TryFromBits<[u8; 12]>>::Error>,
+/// {
+///     Ok(R::try_from_bits(payload)?)
+/// }
+/// ```
+pub trait ReadableRegister<R, Size>:
+    Register<R, Size> + TryFromBits<<Self as Register<R, Size>>::Backing>
+where
+    R: RegisterAddress,
+    Size: RegisterSizeInformation,
+{
+}
+
+/// A writable register.
+pub trait WritableRegister<R, Size>:
+    Register<R, Size>
+    + WritableHardwareRegister<Size>
+    + ToBits<Target = <Self as Register<R, Size>>::Backing>
+where
+    R: RegisterAddress,
+    Size: RegisterSizeInformation,
+{
+}
+
+/// Auto-implement [`ReadableRegister`] for any decodable register.
+impl<I, R, Size> ReadableRegister<R, Size> for I
+where
+    I: Register<R, Size> + TryFromBits<<I as Register<R, Size>>::Backing>,
+    R: RegisterAddress,
+    Size: RegisterSizeInformation,
+{
+}
+
+/// Auto-implement [`WritableRegister`] for any fitting writable register.
+impl<I, R, Size> WritableRegister<R, Size> for I
+where
+    I: Register<R, Size>
+        + WritableHardwareRegister<Size>
+        + ToBits<Target = <I as Register<R, Size>>::Backing>,
+    R: RegisterAddress,
+    Size: RegisterSizeInformation,
+{
 }
 
 /// The order in which the bytes of a multi-byte register are transferred.
@@ -133,10 +223,15 @@ pub trait ToBits {
 }
 
 /// Conversion from bits/bytes.
-pub trait FromBits<B>: Sized {
+///
+/// `B` may be unsized, e.g. `[u8]` for variable-length registers decoded from a frame payload.
+pub trait FromBits<B: ?Sized>: Sized {
     /// Constructs the value from an underlying bit/byte representation
     #[inline]
-    fn from_bits(value: B) -> Self {
+    fn from_bits(value: B) -> Self
+    where
+        B: Sized,
+    {
         Self::from_bits_ref(&value)
     }
 
@@ -150,7 +245,9 @@ pub trait FromBits<B>: Sized {
 /// Because of that blanket implementation, a type implements either [`FromBits`] or its own
 /// [`TryFromBits`] for a given `B`, never both: to make an infallible register fallible,
 /// replace its [`FromBits`] implementation.
-pub trait TryFromBits<B>: Sized {
+///
+/// `B` may be unsized, e.g. `[u8]` for variable-length registers decoded from a frame payload.
+pub trait TryFromBits<B: ?Sized>: Sized {
     /// The error returned if the bits do not form a valid value.
     type Error;
 
@@ -159,7 +256,10 @@ pub trait TryFromBits<B>: Sized {
     /// # Errors
     /// Returns [`Self::Error`] if `value` is not a valid bit pattern for this type.
     #[inline]
-    fn try_from_bits(value: B) -> Result<Self, Self::Error> {
+    fn try_from_bits(value: B) -> Result<Self, Self::Error>
+    where
+        B: Sized,
+    {
         Self::try_from_bits_ref(&value)
     }
 
@@ -173,6 +273,7 @@ pub trait TryFromBits<B>: Sized {
 impl<T, B> TryFromBits<B> for T
 where
     T: FromBits<B>,
+    B: ?Sized,
 {
     type Error = core::convert::Infallible;
 
@@ -216,6 +317,24 @@ mod tests {
         assert_eq!(
             <Bits as TryFromBits<u8>>::try_from_bits(0x5A),
             Ok(Bits(0x5A))
+        );
+    }
+
+    /// Length of a variable-length payload.
+    #[derive(Debug, PartialEq)]
+    struct Len(usize);
+
+    impl FromBits<[u8]> for Len {
+        fn from_bits_ref(value: &[u8]) -> Self {
+            Self(value.len())
+        }
+    }
+
+    #[test]
+    fn try_from_bits_accepts_unsized() {
+        assert_eq!(
+            <Len as TryFromBits<[u8]>>::try_from_bits_ref(b"abc".as_slice()),
+            Ok(Len(3))
         );
     }
 

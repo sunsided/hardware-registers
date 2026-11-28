@@ -4,7 +4,7 @@
 #![cfg(feature = "spi")]
 
 use hardware_registers::sizes::R1;
-use hardware_registers::spi::{ReadableSPIRegister8, RegisterAddress8, SPIRegister};
+use hardware_registers::spi::{ReadableSPIRegister8, Register, RegisterAddress8, SPIRegister};
 use hardware_registers::{HardwareRegister, TryFromBits};
 
 /// Register whose upper six bits are reserved and must be rejected when set.
@@ -30,10 +30,12 @@ impl TryFromBits<u8> for Mode {
     }
 }
 
-impl SPIRegister<RegisterAddress8, R1> for Mode {
+impl Register<RegisterAddress8, R1> for Mode {
     const REGISTER_ADDRESS: RegisterAddress8 = RegisterAddress8::new(0x0F);
     type Backing = u8;
 }
+
+impl SPIRegister<RegisterAddress8, R1> for Mode {}
 
 fn read<T: ReadableSPIRegister8>(raw: u8) -> Result<T, T::Error> {
     T::try_from_bits(raw)

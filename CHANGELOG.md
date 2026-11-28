@@ -5,6 +5,42 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Registers that are not small bit fields and transports other than I²C/SPI ([#7]).
+
+[#7]: https://github.com/sunsided/hardware-registers/issues/7
+
+### Added
+
+- `Register<R, Size>`, `ReadableRegister` and `WritableRegister`: bus-agnostic registers
+  with an address and backing type, not behind any feature. Registers on other transports,
+  e.g. a framed serial protocol addressed by a register id, implement them directly.
+- `sizes::Bytes<N>`: a register of `N` bytes backed by `[u8; N]`, for sizes without a named
+  type (e.g. three `f32` in 12 bytes, a 139-byte bulk block).
+- `FromBits<B>` / `TryFromBits<B>` accept unsized `B`, so variable-length registers can
+  decode from the frame payload with `impl TryFromBits<[u8]>`. The by-value
+  `from_bits` / `try_from_bits` require `B: Sized`.
+- The `i2c` and `spi` modules re-export `Register`, `ReadableRegister` and `WritableRegister`.
+
+### Changed
+
+- [**breaking**] `REGISTER_ADDRESS` and `Backing` moved from `I2CRegister` / `SPIRegister`
+  to the new `Register` supertrait. `I2CRegister` keeps `DEFAULT_DEVICE_ADDRESS`;
+  `SPIRegister` is now an empty opt-in marker. Split existing impls:
+
+  ```rust
+  impl Register<RegisterAddress8, R1> for Reg {
+      const REGISTER_ADDRESS: RegisterAddress8 = RegisterAddress8::new(0x10);
+      type Backing = u8;
+  }
+  impl I2CRegister<DeviceAddress7, RegisterAddress8, R1> for Reg {
+      const DEFAULT_DEVICE_ADDRESS: DeviceAddress7 = DeviceAddress7::new(0x42);
+  }
+  impl SPIRegister<RegisterAddress8, R1> for Reg {}
+  ```
+
+  `Readable*` / `Writable*` bus traits now build on `ReadableRegister` / `WritableRegister`
+  and are still implemented automatically.
+
 ## [0.4.1] - 2026-11-15
 
 [0.4.1]: https://github.com/sunsided/hardware-registers/releases/tag/v0.4.1
