@@ -1,0 +1,33 @@
+[package]
+name = "hardware-registers-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+# A separate workspace: fuzz targets build on nightly with sanitizers.
+[workspace]
+
+[dependencies]
+hardware-registers = { path = "..", features = ["i2c"] }
+libfuzzer-sys = "0.4.13"
+
+[[bin]]
+name = "addresses"
+path = "fuzz_targets/addresses.rs"
+test = false
+doc = false
+bench = false
+
+# The base lint table of the root crate, without the assurance-profile deltas: fuzz
+# targets index and unwrap on purpose (`workspace = true` does not reach a separate workspace).
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+mod_module_files = "deny"
+missing_docs_in_private_items = "warn"

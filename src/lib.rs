@@ -4,18 +4,6 @@
 //! traits and types for understanding I²C registers.
 
 #![cfg_attr(not(feature = "std"), no_std)]
-#![forbid(unsafe_code)]
-#![deny(warnings, clippy::pedantic)]
-#![warn(
-    clippy::expect_used,
-    clippy::missing_errors_doc,
-    clippy::unwrap_used,
-    missing_debug_implementations,
-    missing_docs,
-    rust_2018_idioms,
-    rust_2021_compatibility,
-    unused_qualifications
-)]
 // Enables the `doc_cfg` feature when the `docsrs` configuration attribute is defined.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
@@ -29,7 +17,6 @@ macro_rules! impl_address {
     ($(#[$meta:meta])* $name:ident($inner:ty), $trait:ident, $bits:literal, $mask:expr) => {
         $(#[$meta])*
         #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd)]
-        #[allow(clippy::module_name_repetitions)]
         pub struct $name($inner);
 
         impl $name {
@@ -89,6 +76,15 @@ pub mod sizes;
 pub mod spi;
 
 pub mod register_address;
+
+/// Kani proof harnesses. Built only under `cargo kani`.
+#[cfg(kani)]
+mod verification;
+
+/// Doctests for the code examples in README.md (not part of the API).
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+mod readme_doctests {}
 
 /// A generic hardware register of specified byte size.
 pub trait HardwareRegister<Size>

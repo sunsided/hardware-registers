@@ -2,7 +2,10 @@
 //! name the concrete backing type, e.g. `<R as TryFromBits<u8>>` and `to_bits() -> u8`,
 //! without extra `+ TryFromBits<u8>` bounds.
 
-#![allow(dead_code)] // generic fns are type-checked even unused; compiling is the test
+#![expect(
+    dead_code,
+    reason = "generic fns are type-checked even unused; compiling is the test"
+)]
 
 use hardware_registers::TryFromBits;
 
