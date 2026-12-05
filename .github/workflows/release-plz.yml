@@ -2,7 +2,7 @@
 # is merged, creates the vX.Y.Z tags and GitHub Releases. It never publishes: the
 # tag push starts publish.yml, which publishes from the `release` environment.
 # The App token matters: tags and PRs created with GITHUB_TOKEN would not trigger other workflows.
-# Git Flow repos drop the release-pr job (docs/release.md). Pin actions with scripts/pin-actions.py.
+# Release process: .github/instructions/release.instructions.md and CONTRIBUTING.md.
 name: Release-plz
 
 on:
