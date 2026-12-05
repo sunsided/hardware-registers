@@ -12,6 +12,9 @@ repository = "https://github.com/sunsided/hardware-registers"
 readme = "README.md"
 edition = "2021"
 rust-version = "1.64"
+# Only what the crate needs: CI, docs and tooling changes then do not count as releasable
+# changes of the package.
+include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-*", "/LICENSES"]
 categories = ["embedded", "hardware-support", "no-std"]
 keywords = ["registers", "hardware-registers", "i2c"]
 
