@@ -5,6 +5,8 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/sunsided/hardware-registers/compare/v0.5.0...v0.5.1) - 2026-12-05
+
 ## [0.5.0] - 2026-11-28
 
 [0.5.0]: https://github.com/sunsided/hardware-registers/releases/tag/v0.5.0
