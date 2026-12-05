@@ -48,7 +48,11 @@ struct Measurements {
 /// Reads the little-endian `f32` at `offset`.
 fn f32_at(bytes: &[u8], offset: usize) -> f32 {
     let mut b = [0; 4];
-    b.copy_from_slice(&bytes[offset..offset + 4]);
+    b.copy_from_slice(
+        bytes
+            .get(offset..offset.saturating_add(4))
+            .expect("offset is in range"),
+    );
     f32::from_le_bytes(b)
 }
 

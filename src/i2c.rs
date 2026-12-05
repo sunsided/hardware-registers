@@ -1,11 +1,12 @@
 //! Support for I²C registers.
 
+/// The device address newtypes.
 mod device_address;
 
-pub use crate::i2c::device_address::{DeviceAddress, DeviceAddress10, DeviceAddress7};
-pub use crate::register_address::{RegisterAddress, RegisterAddress16, RegisterAddress8};
-use crate::sizes::{RegisterSizeInformation, R1, R2};
 use crate::TryFromBits;
+pub use crate::i2c::device_address::{DeviceAddress, DeviceAddress7, DeviceAddress10};
+pub use crate::register_address::{RegisterAddress, RegisterAddress8, RegisterAddress16};
+use crate::sizes::{R1, R2, RegisterSizeInformation};
 pub use crate::{ReadableRegister, Register, WritableRegister};
 
 /// An I²C register: a [`Register`] on a device with a default device address.

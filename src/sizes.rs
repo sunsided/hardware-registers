@@ -1,7 +1,6 @@
 //! Provides traits and types to identify register sizes.
 
 /// Accesses register size information.
-#[allow(clippy::module_name_repetitions)]
 pub trait RegisterSizeInformation {
     /// Gets the register size in bytes.
     const BYTES: usize;
@@ -24,6 +23,7 @@ pub trait RegisterSizeInformation {
     }
 }
 
+/// Defines a register size marker type with `$bytes` bytes.
 macro_rules! impl_register_size {
     ($ident: ident, $bytes: literal, $doc: literal) => {
         #[doc = $doc]
@@ -78,7 +78,7 @@ fn fmt_size(bytes: usize, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result
         f.write_char('s')?;
     }
     f.write_str(" (")?;
-    core::fmt::Debug::fmt(&(bytes * 8), f)?;
+    core::fmt::Debug::fmt(&bytes.saturating_mul(8), f)?;
     f.write_str(" bits)")
 }
 
@@ -142,6 +142,7 @@ impl<const N: usize> core::fmt::Debug for Bytes<N> {
 /// Implement it for custom backing types as needed.
 pub trait RegisterBacking<Size: RegisterSizeInformation> {}
 
+/// Implements `RegisterBacking` for each listed type of each size.
 macro_rules! impl_register_backing {
     ($($size:ident => $($ty:ty),+;)+) => {
         $($(impl RegisterBacking<$size> for $ty {})+)+
